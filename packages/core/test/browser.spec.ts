@@ -289,12 +289,16 @@ describe('上报数据可靠性', () => {
     resolveNormal({ ok: true })
     await flush()
 
-    // keepalive 预算外的数据由当前请求结束后的排空流程继续发送
+    // keepalive 预算外的数据保留到下一个普通发送批次，不能因当前请求结束而立即补发。
+    expect(fetchMock.mock.calls.length).toBe(2)
+    vi.advanceTimersByTime(10 * 1000)
+    await flush()
+
     expect(fetchMock.mock.calls.length).toBeGreaterThan(2)
     expect(readQueue()).toEqual([])
   })
 
-  it('请求进行中新增的上报会在当前请求结束后继续发送，无需等待下一次上报', async () => {
+  it('请求进行中新增的普通上报会等待下一个发送批次', async () => {
     let resolveFirst: any
     const fetchMock = vi.fn(() => {
       if (!resolveFirst) {
@@ -314,6 +318,12 @@ describe('上报数据可靠性', () => {
     expect(readQueue().map(item => item.type)).toEqual(['first', 'second'])
 
     resolveFirst({ ok: true })
+    await flush()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    // 普通日志不能因为当前请求结束而立即补发，避免接口并发导致请求风暴。
+    vi.advanceTimersByTime(10 * 1000)
     await flush()
 
     expect(fetchMock).toHaveBeenCalledTimes(2)

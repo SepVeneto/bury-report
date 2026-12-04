@@ -283,7 +283,8 @@ export function createBrowserTransport(
     } finally {
       if (!overlapsNormalSend) sending = false
       if (!stopped && !keepalive) {
-        const needsFollowUp = pendingSend || pendingImmediate
+        const followUpImmediate = pendingImmediate
+        const needsFollowUp = pendingSend || followUpImmediate
         pendingSend = false
         pendingImmediate = false
 
@@ -292,7 +293,13 @@ export function createBrowserTransport(
           scheduleSend(retryDelay(failStreak), true)
         } else {
           failStreak = 0
-          if (needsFollowUp) sendRequest()
+          // 普通日志只等待下一个批次窗口；只有调用方明确要求 immediate
+          // 时，才允许在当前请求结束后立即补发，避免接口并发造成请求风暴。
+          if (followUpImmediate) {
+            sendRequest()
+          } else if (needsFollowUp) {
+            scheduleSend()
+          }
         }
       }
     }

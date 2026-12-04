@@ -328,7 +328,7 @@ describe('要求2：服务端失败不丢客户端数据', () => {
     expect(payload.data.map((item: any) => item.data.i)).toEqual([2])
   })
 
-  it('小程序端请求跨周期时，锁期间新增的数据会在当前请求结束后继续发送', () => {
+  it('小程序端请求跨周期时，锁期间新增的普通数据会等待下一个发送批次', () => {
     const storage = new Map<string, string>()
     const requestMock = vi.fn()
     vi.stubGlobal('uni', {
@@ -351,6 +351,10 @@ describe('要求2：服务端失败不丢客户端数据', () => {
     expect(requestMock).toHaveBeenCalledTimes(1)
 
     requestMock.mock.calls[0][0].success({ statusCode: 200 })
+    expect(requestMock).toHaveBeenCalledTimes(1)
+
+    // 普通数据不能因为当前请求结束而立即补发。
+    vi.advanceTimersByTime(1000)
     expect(requestMock).toHaveBeenCalledTimes(2)
     const payload = JSON.parse(requestMock.mock.calls[1][0].data)
     expect(payload.data.map((item: any) => item.type)).toEqual(['during'])

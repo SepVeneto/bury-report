@@ -132,7 +132,8 @@ function createProxy(options: Options, onStop: (stop: () => void) => void) {
     sending = false
     if (stopped) return
 
-    const needsFollowUp = pendingSend || pendingImmediate
+    const followUpImmediate = pendingImmediate
+    const needsFollowUp = pendingSend || followUpImmediate
     pendingSend = false
     pendingImmediate = false
 
@@ -143,7 +144,12 @@ function createProxy(options: Options, onStop: (stop: () => void) => void) {
       scheduleSend(Math.min(sendInterval * 2 ** exponent, 5 * 60 * 1000))
     } else {
       failStreak = 0
-      if (needsFollowUp) sendRequest()
+      // 普通日志只等待下一个批次窗口；只有显式 immediate 才立即补发。
+      if (followUpImmediate) {
+        sendRequest()
+      } else if (needsFollowUp) {
+        scheduleSend()
+      }
     }
   }
 
